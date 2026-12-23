@@ -228,3 +228,6 @@ html:has(#project:not([hidden])){overscroll-behavior-y:contain}
 /* Programmatically focused page content must not draw a giant browser ring.
    The navigation links and interactive controls retain their focus-visible styles. */
 #work:focus{outline:none}
+
+/* Shared external-site marker; the link's existing hover underline is unchanged. */
+#about-panel a[href="https://photo.wang-yihan.com"]::after{content:"↗";content:"↗" / "";display:inline-block;font-size:.72em;line-height:1;vertical-align:.32em;margin-left:.32em;text-decoration:none}
