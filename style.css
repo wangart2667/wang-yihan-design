@@ -224,3 +224,7 @@ html:has(#project:not([hidden])){overscroll-behavior-y:contain}
 #contact-section{font-size:.9rem;line-height:1.55}
 #contact-section p+p{margin-top:14px}
 #contact-section a{color:inherit;overflow-wrap:anywhere}
+
+/* Programmatically focused page content must not draw a giant browser ring.
+   The navigation links and interactive controls retain their focus-visible styles. */
+#work:focus{outline:none}
