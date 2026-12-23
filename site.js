@@ -106,15 +106,18 @@ function scheduleHomeExtension(){
 window.addEventListener('scroll',scheduleHomeExtension,{passive:true});
 window.addEventListener('resize',scheduleHomeExtension,{passive:true});
 const shuffleCue=document.querySelector('#shuffle-cue'), shuffleArrow=document.querySelector('#shuffle-arrow');
-let pullAmount=0,pullTimer=0,pullStart=null,shuffleBusy=false,pullTouchDone=false;
-const pullThreshold=()=>window.innerHeight*.55;
-function onHomeTop(){return !work.hidden&&(location.hash===''||location.hash==='#work')&&window.scrollY<=3&&!gridMotion;}
+let pullAmount=0,pullTimer=0,pullStart=null,shuffleBusy=false,pullTouchDone=false,pullTouchClaimed=false,pullViewportHeight=0;
+const pullHeight=()=>pullViewportHeight||window.innerHeight;
+const pullThreshold=()=>pullHeight()*.55;
+function onHome(){return !work.hidden&&(location.hash===''||location.hash==='#work')&&!gridMotion;}
+function onHomeTop(){return onHome()&&window.scrollY<=3;}
+const touchPosition=touch=>Number.isFinite(touch.screenY)?touch.screenY:touch.clientY;
 function hidePull(){
  pullAmount=0;document.documentElement.style?.removeProperty('--pull-y');document.documentElement.classList?.remove('pull-active');
  shuffleCue.style?.removeProperty('--pull');document.documentElement.style?.removeProperty('--hint');shuffleCue.classList?.remove('visible');
 }
 function shuffleHome(){
- if(shuffleBusy||!onHomeTop())return;
+ if(shuffleBusy||!(onHomeTop()||pullTouchClaimed&&onHome()))return;
  shuffleBusy=true;clearTimeout(pullTimer);
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const positions=new Map(homeTiles.map(tile=>[tile,tile.getBoundingClientRect()]));
@@ -130,9 +133,9 @@ function advancePull(amount,touch=false){
  if(shuffleBusy||touch&&pullTouchDone)return;
  const threshold=pullThreshold();
  pullAmount=Math.max(0,Math.min(threshold,amount));
- document.documentElement.classList?.toggle('pull-active',pullAmount>0);
+ document.documentElement.classList?.toggle('pull-active',pullAmount>0||(touch&&pullTouchClaimed));
  document.documentElement.style?.setProperty('--pull-y',pullAmount+'px');
- shuffleCue.style?.setProperty('--pull',String(pullAmount/threshold));document.documentElement.style?.setProperty('--hint',String(Math.max(0,Math.min(1,(pullAmount/window.innerHeight-.05)/.05))));shuffleCue.classList?.toggle('visible',pullAmount>0);
+ shuffleCue.style?.setProperty('--pull',String(pullAmount/threshold));document.documentElement.style?.setProperty('--hint',String(Math.max(0,Math.min(1,(pullAmount/pullHeight()-.05)/.05))));shuffleCue.classList?.toggle('visible',pullAmount>0);
  if(pullAmount>=threshold){
   if(touch)pullTouchDone=true;
   shuffleHome();return;
@@ -144,15 +147,32 @@ window.addEventListener('wheel',e=>{
  if(e.ctrlKey||!onHomeTop()||e.deltaY>=0){if(!shuffleBusy)hidePull();return;}
  advancePull(pullAmount+Math.min(120,-e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?window.innerHeight:1)*.65));
 },{passive:true});
-window.addEventListener('touchstart',e=>{pullTouchDone=false;pullStart=onHomeTop()&&e.touches.length===1?e.touches[0].clientY:null;},{passive:true});
+// Claim one downward gesture at the very top. Screen coordinates and the frozen
+// viewport height keep toolbar motion / native overscroll from changing pull progress.
+function finishTouchPull(){
+ pullStart=null;pullTouchDone=false;pullTouchClaimed=false;pullViewportHeight=0;
+ if(!shuffleBusy)hidePull();
+}
+window.addEventListener('touchstart',e=>{
+ if(e.touches.length!==1){finishTouchPull();return;}
+ clearTimeout(pullTimer);
+ pullTouchDone=false;pullTouchClaimed=false;
+ pullStart=onHomeTop()?touchPosition(e.touches[0]):null;
+ pullViewportHeight=pullStart===null?0:window.innerHeight;
+},{passive:true});
 window.addEventListener('touchmove',e=>{
- if(pullStart===null||e.touches.length!==1||!onHomeTop())return;
- const distance=e.touches[0].clientY-pullStart;
- if(distance>5){if(e.cancelable)e.preventDefault();advancePull(distance*.85,true);}
- else hidePull();
+ if(pullStart===null||e.touches.length!==1||!onHome())return;
+ const distance=touchPosition(e.touches[0])-pullStart;
+ if(!pullTouchClaimed){
+  if(distance<-5){finishTouchPull();return;}
+  if(distance<=5)return;
+  pullTouchClaimed=true;
+ }
+ if(e.cancelable)e.preventDefault();
+ advancePull(Math.max(0,distance*.85),true);
 },{passive:false});
-window.addEventListener('touchend',()=>{pullStart=null;pullTouchDone=false;if(!shuffleBusy)hidePull();},{passive:true});
-window.addEventListener('touchcancel',()=>{pullStart=null;pullTouchDone=false;if(!shuffleBusy)hidePull();},{passive:true});
+window.addEventListener('touchend',finishTouchPull,{passive:true});
+window.addEventListener('touchcancel',finishTouchPull,{passive:true});
 function setAbout(open){panel.inert=!open;languages.inert=!open;utility.toggleAttribute('data-open',open);about.setAttribute('aria-expanded',String(open));}
 about.addEventListener('click',()=>setAbout(about.getAttribute('aria-expanded')!=='true'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&utility.hasAttribute('data-open')){setAbout(false);about.focus();}});
