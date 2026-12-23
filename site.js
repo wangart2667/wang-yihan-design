@@ -63,8 +63,48 @@ function shuffledTiles(previous){
  if(order.length>1&&order.every((entry,i)=>entry===previous[i]))order.push(order.shift());
  return order;
 }
-let homeTiles=shuffledTiles(canonicalTiles), currentTiles=canonicalTiles;
-function applyTileOrder(order){if(currentTiles===order)return;grid.replaceChildren(...order);currentTiles=order;}
+let homeTiles=shuffledTiles(canonicalTiles), currentTiles=canonicalTiles, homeTail=homeTiles;
+function applyTileOrder(order){
+ if(currentTiles===order)return;
+ grid.replaceChildren(...order);currentTiles=order;
+ if(order===homeTiles)homeTail=homeTiles;
+}
+// Extend the same continuous grid one shuffled, complete cycle at a time.
+// A cycle uses each original project exactly once; the seam cannot repeat a project.
+function appendHomeRound(){
+ const order=shuffledTiles(homeTail);
+ if(order.length>1&&order[0]===homeTail.at(-1))order.push(order.shift());
+ const fragment=document.createDocumentFragment();
+ for(const source of order){
+  const tile=source.cloneNode(true);tile.hidden=false;tile.dataset.homeRepeat='true';
+  tile.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+  tile.querySelectorAll('img').forEach(img=>{img.loading='lazy';img.decoding='async';});
+  fragment.append(tile);
+ }
+ grid.append(fragment);homeTail=order;
+}
+function refreshHomeRepeats(){
+ const originals=new Map(projectLabels.map(([link,caption,project,entry])=>[project.slug,entry]));
+ grid.querySelectorAll('[data-home-repeat]').forEach(tile=>{
+  const link=tile.querySelector('.project-cover'),original=originals.get(link?.dataset.project);
+  if(!original)return;
+  tile.querySelector('figcaption').textContent=original.querySelector('figcaption').textContent;
+  link.setAttribute('aria-label',original.querySelector('.project-cover').getAttribute('aria-label'));
+  const images=original.querySelectorAll('img');tile.querySelectorAll('img').forEach((img,i)=>{img.alt=images[i]?.alt||'';});
+ });
+}
+let extendFrame=0;
+function scheduleHomeExtension(){
+ if(extendFrame)return;
+ extendFrame=requestAnimationFrame(()=>{
+  extendFrame=0;
+  if(work.hidden||currentTiles!==homeTiles||!['','#work'].includes(location.hash)||gridMotion||shuffleBusy)return;
+  // Preload before the last row reaches the viewport; no loading screen or layout jump.
+  if(grid.getBoundingClientRect().bottom<=window.innerHeight*2.15)appendHomeRound();
+ });
+}
+window.addEventListener('scroll',scheduleHomeExtension,{passive:true});
+window.addEventListener('resize',scheduleHomeExtension,{passive:true});
 const shuffleCue=document.querySelector('#shuffle-cue'), shuffleArrow=document.querySelector('#shuffle-arrow');
 let pullAmount=0,pullTimer=0,pullStart=null,shuffleBusy=false,pullTouchDone=false;
 const pullThreshold=()=>window.innerHeight*.55;
@@ -174,7 +214,7 @@ function showPage(moveFocus=false){
   projectTitle.textContent=projectName(project);
   const creditNode=document.querySelector('#project-credit');creditNode.hidden=!project.credit;creditNode.textContent=project.credit?.[activeLang]||'';
   if(built!==project.slug){
-   returnRoute=lastRoute==='personal'||lastRoute==='commission'||lastRoute==='news'||lastRoute==='work'?lastRoute:categoryOf(project);
+   returnRoute=lastRoute===''?'work':lastRoute==='personal'||lastRoute==='commission'||lastRoute==='news'||lastRoute==='work'?lastRoute:categoryOf(project);
    backProjects.href='#'+returnRoute;
    projectMedia.replaceChildren();
    images.forEach((asset,i)=>{
@@ -198,6 +238,7 @@ function showPage(moveFocus=false){
   target.focus({preventScroll:true});window.scrollTo(0,0);
  }
  lastRoute=key;
+ scheduleHomeExtension();
 }
 const listRoutes=new Set(['','work','personal','commission','news']);
 let gridMotion, utilityMotion, sloganMotion, navigationSequence=0;
@@ -297,7 +338,7 @@ async function switchPage(){
  const entering=listRoutes.has(from)&&nextIsProject&&!work.hidden;
  const returning=fromIsProject&&listRoutes.has(next)&&!projectPage.hidden;
  if((entering||returning)&&work.animate&&matchMedia('(prefers-reduced-motion:no-preference)').matches){
-  if(entering)listScroll.set(from,window.scrollY||0);
+  if(entering)listScroll.set(from||'work',window.scrollY||0);
   const oldMain=entering?work:projectPage, newMain=entering?projectPage:work;
   const travelY=Math.max(150,window.innerHeight*.65);
   const directionY=entering?1:-1;
@@ -332,6 +373,7 @@ async function switchPage(){
  try{await gridMotion.finished;}catch{return;}
  if(seq!==navigationSequence)return;
  showPage(false);
+ window.scrollTo({top:0,left:0,behavior:'instant'});
  gridMotion.cancel();
  sloganMotion?.cancel();sloganMotion=null;
  gridMotion=grid.animate([{transform:'translateX('+enterX+'px)',opacity:0},{transform:'translateX(0)',opacity:1}],{duration:260,easing:timing,fill:'both'});
@@ -349,7 +391,7 @@ document.addEventListener('keydown',e=>{
 });
 
 function show(lang){if(!Object.hasOwn(strings,lang))lang='en';activeLang=lang;document.documentElement.lang=lang;const s=strings[lang];document.querySelector('#shuffle-hint').textContent={fr:'Tirez encore pour mélanger les projets',en:'Keep pulling to shuffle',zh:'继续下拉以重排作品'}[lang];document.querySelector('#return-hint').textContent={fr:'Continuez à défiler pour revenir à l’accueil',en:'Keep scrolling to return home',zh:'继续滚动返回首页'}[lang];
-document.querySelectorAll('[data-i]').forEach(n=>{n.textContent=s[n.dataset.i];});document.querySelectorAll('[data-lang]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.lang===lang)));panel.setAttribute('aria-label',s.about);grid.setAttribute('aria-label',s.works);projectImages.forEach(([img,project])=>{img.alt=project.alt[lang];});projectLabels.forEach(([link,caption,project])=>{const title=projectName(project,lang);caption.textContent=title;link.setAttribute('aria-label',title);});placeholderCaptions.forEach(n=>{n.textContent=s.slot;});showPage();try{localStorage.setItem('wy-design-language',lang);}catch{}}
+document.querySelectorAll('[data-i]').forEach(n=>{n.textContent=s[n.dataset.i];});document.querySelectorAll('[data-lang]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.lang===lang)));panel.setAttribute('aria-label',s.about);grid.setAttribute('aria-label',s.works);projectImages.forEach(([img,project])=>{img.alt=project.alt[lang];});projectLabels.forEach(([link,caption,project])=>{const title=projectName(project,lang);caption.textContent=title;link.setAttribute('aria-label',title);});refreshHomeRepeats();placeholderCaptions.forEach(n=>{n.textContent=s.slot;});showPage();try{localStorage.setItem('wy-design-language',lang);}catch{}}
 show(new URLSearchParams(location.search).get('lang')||'en');
 const toggleMark=about.querySelector('.plus');
 let markMotion,languageRevision=0,languageMotion=[];
