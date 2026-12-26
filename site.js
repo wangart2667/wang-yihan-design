@@ -252,7 +252,7 @@ function showPage(moveFocus=false){
  if(content){profileTitle.textContent=s[content];profileCopy.hidden=content==='awards'||content==='cv'||content==='contact';profileCopy.textContent=content==='intro'||content==='awards'||content==='cv'?'':s.pending;if(content==='cv'){renderAwards();renderEducation();}}
  const selected=category||(project?categoryOf(project):null);
  for(const [group,link] of [['personal',personalLink],['commission',commissionLink]]){if(group===selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
- panel.querySelectorAll('a').forEach(n=>{if(n.getAttribute('href').startsWith('#')&&(n.hash===location.hash||(content==='cv'&&n.hash==='#cv')))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');});
+ panel.querySelectorAll('a').forEach(n=>{if((n.getAttribute('href')||'').startsWith('#')&&(n.hash===location.hash||(content==='cv'&&n.hash==='#cv')))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');});
  if(moveFocus){
   setAbout(false);
   const target=isProject?projectTitle:content?profileTitle:lastRoute.startsWith('project/')?([...grid.querySelectorAll('.project-cover')].find(a=>a.dataset.project===lastRoute.slice(8))||work):work;
