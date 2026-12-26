@@ -269,3 +269,7 @@ html:has(#project:not([hidden])){overscroll-behavior-y:contain}
  #about-panel a:is([data-i="photo"],[data-i="art"]){position:relative;display:block;width:max-content;gap:0}
  #about-panel a:is([data-i="photo"],[data-i="art"])::before{position:absolute;left:-1.08rem;top:50%;transform:translateY(-50%);margin:0;pointer-events:none}
 }
+
+/* About: bring the upper and lower panels a little closer; preserve the row rhythm. */
+@media (min-width:721px){#about-panel{bottom:calc(100% - 5px);padding-bottom:6.75px}#language-panel{top:calc(100% - 4px);padding-top:3px}}
+@media (max-width:720px){.utility[data-open] #about-panel{position:relative;top:3px}.utility[data-open] #language-panel{position:relative;top:-3px}}
