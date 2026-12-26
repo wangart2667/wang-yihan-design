@@ -263,3 +263,9 @@ html:has(#project:not([hidden])){overscroll-behavior-y:contain}
 
 #about-panel a[href="https://photo.wang-yihan.com"]::after,#about-panel a[data-i="art"]::after{content:none}
 #about-panel a:is([data-i="photo"],[data-i="art"]):is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.25em}
+
+/* Desktop About: preserve the text column and hang the external marker in its left margin. */
+@media (min-width:721px){
+ #about-panel a:is([data-i="photo"],[data-i="art"]){position:relative;display:block;width:max-content;gap:0}
+ #about-panel a:is([data-i="photo"],[data-i="art"])::before{position:absolute;left:-1.08rem;top:50%;transform:translateY(-50%);margin:0;pointer-events:none}
+}
